@@ -113,6 +113,7 @@ ALLOWED_WORKFLOWS=(
   "list-chromium-repos.yml"     # manual: list Chromium GitLab repos
   "shallow-reclone-chromium.yml"        # manual: shallow-reclone large GitLab mirrors to reclaim storage
   "merge-to-monorepo.yml"       # manual: merge repos into a monorepo
+  "test-monorepo-import.yml"     # PR/push: fail-closed monorepo import safety regression tests
 
   # ── Audited repository workflows ────────────────────────────────────────
   # These workflows are intentionally local to FSA or selectively exported
@@ -127,6 +128,7 @@ ALLOWED_WORKFLOWS=(
   "bdfs-dev-overlay.yml"
   "bdfs-dev.yml"
   "bdfs-package.yml"
+  "xnulinux-evidence-gate.yml" # local contract tests for the xnulinux multi-repo evidence adapter
   "book-export.yml"
   "bootstrap-org.yml"
   "branch-hygiene-report.yml"
@@ -164,6 +166,7 @@ ALLOWED_WORKFLOWS=(
   "flush-lifecycle.yml"
   "forge-readme-parity.yml"
   "fsa-api.yml"
+  "fsa-api-containment.yml" # local FSA API loopback safety gate; not exported to consumers
   "full-audit.yml"
   "full-chain-flush.yml"
   "gen-arch-config.yml"
