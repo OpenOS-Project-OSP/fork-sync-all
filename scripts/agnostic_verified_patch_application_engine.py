@@ -299,13 +299,19 @@ def _validate_path_inventory_collisions(paths: list[str]) -> None:
         canonical_to_original[canonical] = path
         canonical_paths.append((canonical, path))
 
-    canonical_paths.sort()
-    for index, (canonical, path) in enumerate(canonical_paths[:-1]):
-        next_canonical, next_path = canonical_paths[index + 1]
-        if next_canonical.startswith(canonical.rstrip("/") + "/"):
-            raise PatchAdmissionError(
-                f"path inventory contains a file/directory collision: {path!r} and {next_path!r}"
-            )
+    # Check every ancestor explicitly. Adjacent lexical sorting is not
+    # sufficient: a sibling such as "a-foo" can sort between "a" and "a/b".
+    canonical_path_set = {canonical for canonical, _ in canonical_paths}
+    for canonical, path in canonical_paths:
+        components = canonical.split("/")
+        for depth in range(1, len(components)):
+            ancestor = "/".join(components[:depth])
+            if ancestor in canonical_path_set:
+                original_ancestor = canonical_to_original[ancestor]
+                raise PatchAdmissionError(
+                    "path inventory contains a file/directory collision: "
+                    f"{original_ancestor!r} and {path!r}"
+                )
 
 
 def _path_matches_prefix(path: str, prefix: str) -> bool:

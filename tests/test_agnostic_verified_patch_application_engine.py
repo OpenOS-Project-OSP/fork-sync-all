@@ -235,6 +235,13 @@ def test_refuses_verified_success_without_expected_tree(tmp_path):
     assert (source / "tracked.txt").read_text(encoding="utf-8") == "before\n"
 
 
+def test_rejects_file_directory_collision_with_intervening_lexical_sibling():
+    # "a-foo" sorts between "a" and "a/b", so an adjacent-only scan misses
+    # the fact that "a" is also required to be a directory.
+    with pytest.raises(AVPAE.PatchAdmissionError, match="file/directory collision"):
+        AVPAE._validate_path_inventory_collisions(["a", "a-foo", "a/b"])
+
+
 def test_rejects_resulting_tree_mismatch(tmp_path):
     source, base = _source_repo(tmp_path)
     artifacts = tmp_path / "artifacts"
