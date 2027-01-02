@@ -62,6 +62,11 @@ class HandoffContractTests(unittest.TestCase):
         with self.assertRaisesRegex(HandoffError, "duplicated"):
             self.verify(m)
 
+    def test_state_machine_rejects_unhashable_and_non_string_states(self):
+        for current, target in (([], "running"), ("pending", {}), (None, "ready"), ("ready", 1)):
+            with self.subTest(current=current, target=target), self.assertRaisesRegex(HandoffError, "unknown stage state"):
+                transition(current, target)
+
     def test_state_machine_rejects_terminal_reentry_and_unsafe_retry(self):
         with self.assertRaises(HandoffError):
             transition("succeeded", "running")

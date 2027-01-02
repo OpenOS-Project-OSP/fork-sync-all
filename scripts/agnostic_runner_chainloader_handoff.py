@@ -39,7 +39,8 @@ def digest(value):
 def transition(current, target, *, retry_safe=False, idempotency_key=None,
                attempt=1, max_attempts=1):
     """Validate one stage-state transition; this never executes the stage."""
-    if current not in STATES or target not in STATES:
+    if (not isinstance(current, str) or current not in STATES
+            or not isinstance(target, str) or target not in STATES):
         raise HandoffError("unknown stage state")
     if target not in TRANSITIONS.get(current, set()):
         raise HandoffError(f"transition {current}->{target} is not permitted")

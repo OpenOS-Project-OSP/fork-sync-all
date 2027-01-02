@@ -27,3 +27,7 @@ Run:
     python -m unittest tests.test_agnostic_runner_chainloader_handoff
 
 All fixtures and tests are synthetic. Passing these tests establishes only that the local contract helpers reject the covered malformed records. It does not qualify a runner, verify artifact bytes, authenticate provenance, evaluate #1011 authorization, or establish live execution readiness.
+
+## Follow-up input hardening
+
+Lifecycle transition validation checks that both state values are strings before set membership or transition lookup. Malformed JSON values such as arrays, objects, null, or numbers are rejected with the contract's `HandoffError` rather than leaking a Python `TypeError`. Regression tests cover malformed values in both state positions. This remains input validation only; it does not add execution behavior.
