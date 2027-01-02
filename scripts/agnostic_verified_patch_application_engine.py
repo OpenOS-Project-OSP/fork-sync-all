@@ -8,10 +8,12 @@ Application is local-only and never authorizes provider-side operations.
 from __future__ import annotations
 
 import datetime
+import copy
 import hashlib
 import os
 from pathlib import Path
 import re
+import signal
 import stat
 from typing import Any
 
@@ -158,6 +160,34 @@ import unicodedata
 import uuid
 
 
+def _run_process(args: list[str], *, timeout: int, input: bytes | str | None = None,
+                 **kwargs: Any) -> subprocess.CompletedProcess:
+    """Run a bounded child and kill its entire process group on timeout."""
+    check = kwargs.pop("check", False)
+    if input is not None:
+        kwargs.setdefault("stdin", subprocess.PIPE)
+    kwargs.setdefault("start_new_session", os.name == "posix")
+    process = subprocess.Popen(args, **kwargs)
+    try:
+        stdout, stderr = process.communicate(input=input, timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        if os.name == "posix":
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        else:
+            process.kill()
+        stdout, stderr = process.communicate()
+        raise subprocess.TimeoutExpired(args, timeout,
+            output=stdout if stdout is not None else exc.output,
+            stderr=stderr if stderr is not None else exc.stderr) from exc
+    completed = subprocess.CompletedProcess(args, process.returncode, stdout, stderr)
+    if check and process.returncode:
+        raise subprocess.CalledProcessError(process.returncode, args, output=stdout, stderr=stderr)
+    return completed
+
+
 def _git(repo: Path, *args: str, timeout: int = 30) -> str:
     env = {
         "PATH": os.environ.get("PATH", ""),
@@ -176,7 +206,7 @@ def _git(repo: Path, *args: str, timeout: int = 30) -> str:
         "GIT_CONFIG_VALUE_2": "false",
     }
     try:
-        result = subprocess.run(
+        result = _run_process(
             ["git", "-C", str(repo), *args], stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
             encoding="utf-8", errors="replace", timeout=timeout, env=env,
@@ -214,7 +244,7 @@ def _patch_path_inventory(payload: bytes, timeout_seconds: int) -> list[str]:
             or re.search(rb"^(?:new file mode|deleted file mode) (?!100644$)", payload, re.M)):
         raise PatchAdmissionError("file-mode transitions are not supported")
     try:
-        parsed = subprocess.run(
+        parsed = _run_process(
             ["git", "apply", "--numstat", "-z"],
             input=payload, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             timeout=timeout_seconds, check=False,
@@ -377,7 +407,7 @@ def _apply_patch_sequence_unchecked(
             raw = verified_bytes
             if re.search(rb"^(?:new file mode|old mode|new mode) (?:120000|160000)$", raw, re.M):
                 raise PatchAdmissionError("symlink and gitlink patch modes are not supported")
-            check = subprocess.run(
+            check = _run_process(
                 ["git", "-C", str(workspace), "apply", "--index", "--binary", "--check", "--", str(patch_path)],
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                 timeout=timeout_seconds, env={
@@ -389,7 +419,7 @@ def _apply_patch_sequence_unchecked(
             if check.returncode:
                 outcome = "conflict"
                 raise PatchAdmissionError(f"patch {index} failed applicability check: {check.stderr.decode(errors='replace')[-1500:]}")
-            applied_run = subprocess.run(
+            applied_run = _run_process(
                 ["git", "-C", str(workspace), "apply", "--index", "--binary", "--", str(patch_path)],
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                 timeout=timeout_seconds, env={
@@ -678,7 +708,9 @@ def apply_patch_sequence(
         "expires_at": authorization["expires_at"],
     }
     try:
-        decision_valid = authorization_verifier(authorization, operation_context)
+        decision_valid = authorization_verifier(
+            copy.deepcopy(authorization), copy.deepcopy(operation_context)
+        )
     except Exception as exc:
         raise PatchAdmissionError(f"#1011 authorization resolution failed: {exc}") from exc
     if decision_valid is not True:

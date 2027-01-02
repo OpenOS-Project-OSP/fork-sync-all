@@ -139,3 +139,20 @@ timestamp, attestation, or proof of producer identity. It does not replace
 #1248's evidence lifecycle, authenticated evidence collection, independent
 review, or disposable-VM qualification. Evidence remains untrusted until
 source attribution and lifecycle integration are independently accepted.
+
+
+### Process-tree timeout containment and verifier isolation (pending qualification)
+
+All bounded Git and patch subprocess calls use one process runner. On POSIX it
+starts a fresh session and kills the complete process group on timeout, then
+reaps the direct child. A regression fixture starts a descendant that would
+write a marker after its parent times out and proves it does not survive. The
+non-POSIX fallback kills only the direct child and is not qualified as
+process-tree containment. This is not a substitute for VM isolation, cgroup
+resource limits, crash recovery, or hostile-workload qualification.
+
+The injected #1011 verifier receives detached deep copies of both the
+authorization envelope and operation context. A regression test attempts to
+mutate the decision ID, patch path, allowlist, and operation digest and proves
+those mutations cannot alter the executor's validated inputs or returned
+authorization metadata. This does not implement a production #1011 adapter.

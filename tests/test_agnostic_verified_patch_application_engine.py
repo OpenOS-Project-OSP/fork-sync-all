@@ -706,3 +706,38 @@ def test_request_schema_timeout_matches_executor_upper_bound(tmp_path):
     request["resource_limits"]["timeout_seconds"] = 601
     with pytest.raises(jsonschema.ValidationError):
         validator.validate(request)
+
+
+def test_authorization_verifier_cannot_mutate_executor_inputs(tmp_path, monkeypatch):
+    source, _ = _source_repo(tmp_path)
+    request = _authorized_request(source)
+    captured = {}
+    def resolver(authorization, context):
+        authorization["decision_id"] = "substituted-decision"
+        context["patches"][0]["path"] = "../outside.patch"
+        context["path_scope"]["allow"].clear()
+        context["operation_digest_sha256"] = "0" * 64
+        return True
+    def executor(source_repo, artifact_root, patches, base_commit, allowed_paths, **kwargs):
+        captured["patches"] = patches
+        captured["allowed_paths"] = allowed_paths
+        return {"outcome": "blocked", "changed_paths": [], "provider_mutations": 0}
+    monkeypatch.setattr(AVPAE, "_apply_patch_sequence_unchecked", executor)
+    result = AVPAE.apply_patch_sequence(request, source, tmp_path, "repo://unit-test/source", resolver)
+    assert captured["patches"][0]["path"] == request["patches"][0]["artifact_id"]
+    assert captured["allowed_paths"] == ["tracked.txt"]
+    assert result["authorization"]["decision_id"] == "decision-test-1"
+    assert result["authorization"]["operation_digest_sha256"] == request["authorization"]["operation_digest_sha256"]
+
+
+@pytest.mark.skipif(os.name != "posix", reason="process-group cancellation is POSIX-qualified only")
+def test_process_timeout_kills_descendant_processes(tmp_path):
+    import subprocess, sys, time
+    marker = tmp_path / "descendant-survived"
+    child_code = "import pathlib,time;time.sleep(0.7);" + f"pathlib.Path({str(marker)!r}).write_text('survived')"
+    parent_code = "import subprocess,sys,time;" + f"subprocess.Popen([sys.executable,'-c',{child_code!r}]);" + "time.sleep(10)"
+    with pytest.raises(subprocess.TimeoutExpired):
+        AVPAE._run_process([sys.executable, "-c", parent_code], timeout=0.15,
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    time.sleep(0.9)
+    assert not marker.exists()
