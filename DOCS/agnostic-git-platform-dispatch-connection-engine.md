@@ -81,6 +81,17 @@ revision-pinned schema across providers. Existing source-audit documentation
 explicitly records that dispatch correlation and transport tests do not prove
 #1011 authorization, and that the writer graph is not yet complete.
 
+## Canonical provider-adapter contract
+
+The normative provider-neutral request/result envelope, operation lifecycle,
+idempotency rules, security requirements, fake-provider conformance cases, and
+acceptance gates are specified in
+[DOCS/dispatch-adapter-contract.md](dispatch-adapter-contract.md), with the
+machine-readable version-1 schema in
+[DOCS/schemas/dispatch-adapter-contract.schema.json](schemas/dispatch-adapter-contract.schema.json).
+This contract is a #1136 subsystem; it does not add an execution path or change
+the offline evaluator's authorization boundary.
+
 ## Remaining work — not claimed complete
 
 - Consolidate the existing API/CLI facades behind the #1136 canonical contract

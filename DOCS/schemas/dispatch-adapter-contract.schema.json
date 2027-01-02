@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Interested-Deving-1896/fork-sync-all/blob/main/DOCS/schemas/dispatch-adapter-contract.schema.json",
+  "title": "FSA provider-neutral workflow dispatch adapter contract",
+  "description": "Wire-level plan and result envelopes for the canonical #1136 adapter. This schema does not authorize or execute operations.",
+  "oneOf": [{ "$ref": "#/$defs/dispatchRequest" }, { "$ref": "#/$defs/dispatchResult" }],
+  "$defs": {
+    "provider": { "type": "string", "enum": ["github", "gitlab", "gitea", "forgejo", "codeberg"] },
+    "gitObjectId": { "type": "string", "pattern": "^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})$" },
+    "dispatchRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract_version", "operation_id", "provider", "instance", "repository", "workflow_id", "event", "ref", "resolved_sha", "inputs", "created_at"],
+      "properties": {
+        "contract_version": { "const": 1 },
+        "operation_id": { "type": "string", "format": "uuid" },
+        "provider": { "$ref": "#/$defs/provider" },
+        "instance": { "type": "string", "format": "uri" },
+        "repository": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "workflow_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "event": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ref": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "resolved_sha": { "$ref": "#/$defs/gitObjectId" },
+        "inputs": {
+          "type": "object",
+          "propertyNames": { "not": { "pattern": "([Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee].?[Kk][Ee][Yy]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll])" } },
+          "additionalProperties": { "type": ["string", "number", "integer", "boolean"] }
+        },
+        "created_at": { "type": "string", "format": "date-time" },
+        "protected_environment": { "type": "boolean", "default": false }
+      }
+    },
+    "dispatchResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract_version", "operation_id", "provider", "dispatch_state", "run_state", "postcondition_state", "observed_at"],
+      "properties": {
+        "contract_version": { "const": 1 },
+        "operation_id": { "type": "string", "format": "uuid" },
+        "provider": { "$ref": "#/$defs/provider" },
+        "dispatch_state": { "enum": ["provider_accepted", "provider_rejected", "unknown"] },
+        "provider_request_id": { "type": ["string", "null"], "maxLength": 512 },
+        "run_id": { "type": ["string", "null"], "maxLength": 512 },
+        "run_url": { "type": ["string", "null"], "format": "uri" },
+        "observed_ref": { "type": ["string", "null"], "maxLength": 512 },
+        "observed_sha": { "oneOf": [{ "$ref": "#/$defs/gitObjectId" }, { "type": "null" }] },
+        "run_state": { "enum": ["not_created", "queued", "in_progress", "completed", "failed", "cancelled", "unknown"] },
+        "postcondition_state": { "enum": ["not_checked", "verified", "failed", "unknown"] },
+        "observed_at": { "type": "string", "format": "date-time" },
+        "failure_code": { "type": ["string", "null"], "maxLength": 128 }
+      }
+    }
+  }
+}
