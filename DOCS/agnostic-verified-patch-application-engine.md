@@ -156,3 +156,10 @@ authorization envelope and operation context. A regression test attempts to
 mutate the decision ID, patch path, allowlist, and operation digest and proves
 those mutations cannot alter the executor's validated inputs or returned
 authorization metadata. This does not implement a production #1011 adapter.
+
+
+## AFBRE artifact-admission contract
+
+AFBRE patch snapshots consumed by AVPAE must carry both a lowercase SHA-256 digest and a positive measured `byte_length` for every patch artifact. AFBRE rejects a missing, non-integer, zero, or negative length while building its plan; its AVPAE admission bridge passes the pinned length to the shared descriptor-based verifier. Digest-only legacy snapshots are intentionally incompatible with this boundary and must be re-inventoried rather than silently upgraded or assigned an inferred length.
+
+The AFBRE bridge currently performs artifact admission only. It does not construct an AVPAE authorization envelope, invoke `apply_patch_sequence`, create a workspace, or apply patches. Any future executor adapter must additionally preserve the exact oldest-first commit order, bind each admitted artifact to the matching source commit and parent chain, bind the exact base/tree and expected result tree, and obtain a fresh #1011 decision for the canonical operation. Until that adapter and its offline fixtures are independently reviewed, AFBRE remains read-only and AVPAE remains pending/inactive.

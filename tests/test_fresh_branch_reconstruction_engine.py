@@ -54,7 +54,7 @@ def make_repo(tmp_path: Path):
             "complete": True,
             "commits": [{
                 "sha": head, "parents": [base],
-                "patch": {"path": "patches/one.patch", "sha256": hashlib.sha256(patch).hexdigest()},
+                "patch": {"path": "patches/one.patch", "sha256": hashlib.sha256(patch).hexdigest(), "byte_length": len(patch)},
                 "changed_paths": ["change.txt"],
             }],
         },
@@ -159,10 +159,45 @@ def test_artifact_open_rejects_symlink_and_hashes_open_descriptor(tmp_path):
 def test_artifact_digest_mismatch_is_rejected(tmp_path):
     repo, snapshot, artifacts, _, _ = make_repo(tmp_path)
     evidence = MODULE.verify_git_evidence(snapshot, repo)
-    (artifacts / "patches" / "one.patch").write_bytes(b"tampered")
+    expected_length = snapshot["source"]["commits"][0]["patch"]["byte_length"]
+    (artifacts / "patches" / "one.patch").write_bytes(b"X" * expected_length)
     try:
         MODULE.verify_patch_artifacts(snapshot, artifacts, evidence)
     except MODULE.ReconstructionError as exc:
         assert "digest mismatch" in str(exc)
     else:
         raise AssertionError("tampered artifact must be rejected")
+
+
+
+def test_patch_artifact_byte_length_is_required_and_positive(tmp_path):
+    repo, snapshot, artifacts, _, _ = make_repo(tmp_path)
+    evidence = MODULE.verify_git_evidence(snapshot, repo)
+    patch = snapshot["source"]["commits"][0]["patch"]
+    del patch["byte_length"]
+    try:
+        MODULE.build_plan(snapshot, evidence)
+    except MODULE.ReconstructionError as exc:
+        assert "byte_length" in str(exc)
+    else:
+        raise AssertionError("digest-only patch descriptors must be rejected")
+
+    patch["byte_length"] = 0
+    try:
+        MODULE.build_plan(snapshot, evidence)
+    except MODULE.ReconstructionError as exc:
+        assert "positive integer" in str(exc)
+    else:
+        raise AssertionError("zero-byte patch descriptors must be rejected")
+
+
+def test_patch_artifact_byte_length_mismatch_is_rejected(tmp_path):
+    repo, snapshot, artifacts, _, _ = make_repo(tmp_path)
+    evidence = MODULE.verify_git_evidence(snapshot, repo)
+    snapshot["source"]["commits"][0]["patch"]["byte_length"] += 1
+    try:
+        MODULE.verify_patch_artifacts(snapshot, artifacts, evidence)
+    except MODULE.ReconstructionError as exc:
+        assert "byte-length mismatch" in str(exc)
+    else:
+        raise AssertionError("artifact with mismatched byte length must be rejected")
