@@ -198,6 +198,10 @@ def build_plan(doc):
         if type(s["retry_safe"]) is not bool:
             raise PlanError(f"{s['id']}.retry_safe must be boolean")
         key = s["idempotency_key"]
+        if key is not None and not isinstance(key, str):
+            raise PlanError(f"{s['id']}.idempotency_key must be a string or null")
+        if isinstance(key, str) and len(key) > 256:
+            raise PlanError(f"{s['id']}.idempotency_key exceeds 256 characters")
         if attempts > 1 and (s["retry_safe"] is not True or not isinstance(key, str) or not key.strip()):
             raise PlanError(f"{s['id']} retries require retry_safe and idempotency_key")
         normalized = dict(s)

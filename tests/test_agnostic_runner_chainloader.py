@@ -59,6 +59,25 @@ class RunnerChainloaderTests(unittest.TestCase):
         with self.assertRaisesRegex(PlanError, "retries require"):
             build_plan(d)
 
+    def test_idempotency_key_must_be_string_or_null(self):
+        for value in ([], {}, 7, True):
+            d = copy.deepcopy(self.doc)
+            d["stages"][0]["idempotency_key"] = value
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(PlanError, "idempotency_key must be a string or null"):
+                    build_plan(d)
+
+    def test_idempotency_key_is_bounded(self):
+        d = copy.deepcopy(self.doc)
+        d["stages"][0]["idempotency_key"] = "x" * 257
+        with self.assertRaisesRegex(PlanError, "exceeds 256 characters"):
+            build_plan(d)
+
+    def test_null_idempotency_key_is_allowed_without_retries(self):
+        d = copy.deepcopy(self.doc)
+        d["stages"][0]["idempotency_key"] = None
+        self.assertEqual(build_plan(d)["chain_status"], "planned")
+
     def test_secret_bearing_fields_rejected(self):
         d = copy.deepcopy(self.doc)
         d["runner_profiles"][0]["access_token"] = "synthetic"

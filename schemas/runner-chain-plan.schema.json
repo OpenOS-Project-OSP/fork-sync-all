@@ -135,7 +135,8 @@
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "maxLength": 256
         }
       }
     },

@@ -67,3 +67,11 @@ Next steps:
 ## Execution boundary
 
 This implementation is plan-only. It has no network client, provider writer, subprocess launch, workflow-dispatch path, credential access, runner registration, infrastructure provisioning, or mutation executor. It must remain offline/mock-only until separately authorized under #1011 and independently reviewed. No merge, release, deployment, mirror propagation, or production activation is authorized by this work.
+
+
+## Follow-up hardening (offline-only)
+
+The follow-up hardening validates the stage `idempotency_key` as either null or a string, rejects non-string JSON values even when a stage has only one attempt, and caps a supplied key at 256 characters. The JSON Schema and runtime validator share that bound. Regression tests cover arrays, objects, numbers, booleans, null for a non-retrying stage, and oversized keys.
+
+This does not establish that a declared key is globally unique, persisted, or enforced by a side-effecting executor. It is only an input-shape and bounded-size check. A future execution implementation must obtain idempotency semantics from the authoritative execution/lifecycle owner and enforce them at the writer boundary.
+
