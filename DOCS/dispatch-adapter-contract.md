@@ -122,10 +122,14 @@ provider rejection, accepted-without-run, run identity/revision mismatch,
 postcondition failure, and safe result redaction. It is a contract test oracle,
 not production adapter code or evidence of live provider readiness.
 
-The initial harness intentionally does not claim coverage of every item above:
-authentication and individual permission-scope matrices, protected-environment
-policy, concurrency races, rate limiting, missing/stale/replayed #1011 decisions,
-and full exception-path redaction remain additional conformance work.
+The adversarial companion suite in `tests/test_dispatch_adapter_adversarial.py`
+adds test-local checks for authentication, API reachability, each permission
+scope, protected-environment qualification, missing/stale/expired/mismatched/
+replayed/denied authorization states, concurrent duplicate operation IDs, rate
+limiting, and exception-path secret redaction. Together, the two fake-provider
+suites exercise the listed negative paths as a contract oracle. They still do
+not implement or authenticate the trusted #1011 verifier, exercise real provider
+adapters, or establish live provider readiness.
 
 Tests must assert that every denied, invalid, unknown, or inconclusive case
 performs zero provider writes. The fake provider must be deterministic and
