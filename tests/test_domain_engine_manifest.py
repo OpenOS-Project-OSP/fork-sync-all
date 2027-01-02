@@ -227,7 +227,7 @@ def test_canonical_manifest_contains_explicitly_qualified_candidates():
     data = json.loads(path.read_text(encoding="utf-8"))
     assert MODULE.validate_manifest(data) == []
     entries = {entry["id"]: entry for entry in data["entries"]}
-    assert set(entries) == {"agnostic-git-platform-tracking", "git-platform.state-normalization", "agnostic-appstream", "appstream.metadata-normalization", "agnostic-read-only-protocol-prototype", "protocol.read-only-prototype", "agnostic-dedicated-feature-branch", "git.branch.dedicated-create", "agnostic-appwrite", "appwrite.project.readonly-inspection", "appwrite.openapi.offline-discovery", "commit-incorporation-consolidation", "git.commit-incorporation.plan", "api-key-redaction", "security.api-key-redaction", "claim-calibration", "reporting.claim-calibration", "agnostic-sogi123", "education.sogi123.resource-discovery", "kport-package-engine", "agnostic-release-pipeline", "fsa-release-pipeline-orchestration", "fsa-naming-abbreviation", "registry.naming-alias-resolution", "agnostic-git-repo-installer", "installation.plan-and-adapter-contract", "agnostic-independent-review", "review.independence-and-evidence", "agnostic-bdfs-to-git-lfs", "agnostic-current-disposition-engine", "fsa.subject.current-disposition", "agnostic-pr-mr-preservation", "git.pr-mr.preservation", "agnostic-merged-revision-verification", "git.merged-revision.verification", "agnostic-governance-exception-management", "governance.exception-management"}
+    assert set(entries) == {"agnostic-git-platform-tracking", "git-platform.state-normalization", "agnostic-appstream", "appstream.metadata-normalization", "agnostic-read-only-protocol-prototype", "protocol.read-only-prototype", "agnostic-dedicated-feature-branch", "git.branch.dedicated-create", "agnostic-appwrite", "appwrite.project.readonly-inspection", "appwrite.openapi.offline-discovery", "commit-incorporation-consolidation", "git.commit-incorporation.plan", "api-key-redaction", "security.api-key-redaction", "claim-calibration", "reporting.claim-calibration", "agnostic-sogi123", "education.sogi123.resource-discovery", "kport-package-engine", "agnostic-release-pipeline", "fsa-release-pipeline-orchestration", "fsa-naming-abbreviation", "registry.naming-alias-resolution", "agnostic-git-repo-installer", "installation.plan-and-adapter-contract", "agnostic-independent-review", "review.independence-and-evidence", "agnostic-bdfs-to-git-lfs", "agnostic-current-disposition-engine", "fsa.subject.current-disposition", "agnostic-pr-mr-preservation", "git.pr-mr.preservation", "agnostic-merged-revision-verification", "git.merged-revision.verification", "agnostic-governance-exception-management", "governance.exception-management", "agnostic-git-platform-dispatch-connection", "git-platform.dispatch-connection-qualification"}
     tracking = entries["agnostic-git-platform-tracking"]
     assert tracking["lifecycle"] == "pending"
     assert [item["status"] for item in tracking["workflow_bindings"]] == ["partial", "missing"]
@@ -572,3 +572,22 @@ def test_claim_calibration_manifest_bindings_match_real_read_only_workflow_hando
     assert "if: github.event_name == 'workflow_dispatch'" in caller
     assert "workflow_dispatch" in caller
     assert "secrets." not in reusable
+
+
+def test_dispatch_connection_qualification_is_registered_as_pending_offline_subsystem():
+    data = json.loads((ROOT / "config" / "domain-engine-manifest.json").read_text(encoding="utf-8"))
+    entries = {entry["id"]: entry for entry in data["entries"]}
+    engine = entries["agnostic-git-platform-dispatch-connection"]
+    capability = entries["git-platform.dispatch-connection-qualification"]
+    assert engine["kind"] == "engine"
+    assert engine["lifecycle"] == "pending"
+    assert engine["implementation"]["entrypoint"] == "scripts/dispatch_connection_qualification.py"
+    assert engine["provides"] == [capability["id"]]
+    assert engine["workflow_bindings"][0]["status"] == "partial"
+    assert engine["workflow_bindings"][0]["role"] == "validation_only"
+    assert any(binding["status"] == "missing" for binding in engine["workflow_bindings"])
+    assert capability["kind"] == "capability"
+    assert capability["lifecycle"] == "partial"
+    assert capability["contract"]["side_effects"] == "none"
+    assert capability["contract"]["outputs"][-1] == "Explicit execution_authorized=false and dispatch_executed=false"
+    assert capability["implementation_engines"] == [engine["id"]]
