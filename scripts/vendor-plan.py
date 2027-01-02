@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
-"""Validate and render a deterministic, non-mutating FSA vendor operation plan.
+"""Validate and render a deterministic, non-publishing FSA vendor operation plan.
 
-This first-stage planner performs no network access, credential lookup, or writes.
-It intentionally accepts dry_run=true only; execution belongs to a later,
-approval-gated implementation. Every invocation requires the canonical Layout
-manifest and evidence registry, and withholds plan output unless resolution succeeds.
+This first-stage planner performs no network access, credential lookup, or
+provider/source mutations. It intentionally accepts dry_run=true only;
+execution belongs to a later, approval-gated implementation. Every invocation
+requires the canonical Layout manifest and evidence registry, and withholds
+plan output unless resolution succeeds.
+
+When --output is supplied, the planner writes the rendered plan to that local
+filesystem path; otherwise it writes the plan to stdout. This local output write
+is distinct from provider/source mutation and means the planner is not a
+filesystem-zero-write operation.
 """
 from __future__ import annotations
 
